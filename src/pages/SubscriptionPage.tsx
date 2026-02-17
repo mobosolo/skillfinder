@@ -1,9 +1,10 @@
 import { Check } from "lucide-react";
-import { useState, useEffect } from "react"; // Added useEffect
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Logo } from "../components/Logo";
-import { DashboardLayout } from "../components/DashboardLayout"; // Import DashboardLayout
-import { useAuth } from "../context/AuthContext"; // Import useAuth
+import { DashboardLayout } from "../components/DashboardLayout";
+import { useAuth } from "../context/AuthContext";
+import { useStripe } from "@stripe/react-stripe-js"; // Import useStripe
 
 // Interfaces for fetched data
 interface Plan {
@@ -30,6 +31,7 @@ interface UserSubscription {
 export function SubscriptionPage() {
   const { user, isAuthenticated } = useAuth();
   const navigate = useNavigate();
+  const stripe = useStripe(); // Initialize Stripe
 
   const [currentSubscription, setCurrentSubscription] =
     useState<UserSubscription | null>(null);
@@ -63,12 +65,19 @@ export function SubscriptionPage() {
           headers: { Authorization: `Bearer ${user.token}` },
         }
       );
-      if (!currentSubResponse.ok)
-        throw new Error(
-          "Erreur lors de la récupération de l'abonnement actuel."
-        );
-      const currentSubData: UserSubscription = await currentSubResponse.json();
-      setCurrentSubscription(currentSubData);
+      if (!currentSubResponse.ok) {
+        // If no current subscription, it might return 404, which is not an error here
+        if (currentSubResponse.status === 404) {
+          setCurrentSubscription(null);
+        } else {
+          throw new Error(
+            "Erreur lors de la récupération de l'abonnement actuel."
+          );
+        }
+      } else {
+        const currentSubData: UserSubscription = await currentSubResponse.json();
+        setCurrentSubscription(currentSubData);
+      }
     } catch (err: unknown) {
       setError(
         err instanceof Error
@@ -85,23 +94,19 @@ export function SubscriptionPage() {
   }, [isAuthenticated, user?.token]);
 
   const handleSelectPlan = async (planId: number) => {
-    if (
-      !isAuthenticated ||
-      !user?.token ||
-      !currentSubscription ||
-      planChangeLoading
-    )
-      return;
-    if (currentSubscription.plan_id === planId) {
+    if (!stripe || !isAuthenticated || !user?.token || planChangeLoading) return;
+
+    if (currentSubscription?.plan_id === planId) {
       setError("Vous êtes déjà abonné à ce plan.");
       return;
     }
     setError(null);
     setSuccessMessage(null);
     setPlanChangeLoading(true);
+
     try {
       const response = await fetch(
-        "http://localhost:3001/api/subscriptions/subscribe-mock",
+        "http://localhost:3001/api/subscriptions/create-checkout-session",
         {
           method: "POST",
           headers: {
@@ -114,14 +119,14 @@ export function SubscriptionPage() {
       if (!response.ok) {
         const errData = await response.json();
         throw new Error(
-          errData.message || "Erreur lors du changement de plan."
+          errData.message || "Erreur lors de la création de la session de paiement."
         );
       }
-      await fetchData();
-      setSuccessMessage("Votre abonnement a été mis à jour avec succès.");
+      const { url } = await response.json();
+      window.location.href = url; // Redirect to Stripe Checkout
     } catch (err: unknown) {
       setError(
-        err instanceof Error ? err.message : "Impossible de changer de plan."
+        err instanceof Error ? err.message : "Impossible de lancer le processus de paiement."
       );
     } finally {
       setPlanChangeLoading(false);
@@ -250,7 +255,7 @@ export function SubscriptionPage() {
                   {/* Price */}
                   <div className="mb-6">
                     <span className="text-gray-900">
-                      {plan.price === 0 ? "Standard" : `${plan.price} FCFA`}
+                      {plan.price === 0 ? "Standard" : `${plan.price} XOF`}
                     </span>
                     {plan.price > 0 && (
                       <span className="text-gray-500">/mois</span>

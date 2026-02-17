@@ -12,6 +12,8 @@ import { JobsPage } from './pages/JobsPage';
 import { SubscriptionManagementPage } from './pages/SubscriptionManagementPage';
 import { TeamManagementPage } from './pages/TeamManagementPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { SubscriptionSuccessPage } from './pages/SubscriptionSuccessPage'; // Import new page
+import { SubscriptionCancelPage } from './pages/SubscriptionCancelPage'; // Import new page
 
 export default function App() {
   return (
@@ -23,6 +25,10 @@ export default function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignupPage />} />
           
+          {/* Subscription related routes */}
+          <Route path="/subscription/success" element={<SubscriptionSuccessPage />} />
+          <Route path="/subscription/cancel" element={<SubscriptionCancelPage />} />
+
           {/* Protected Routes */}
           <Route path="/subscription" element={<SubscriptionPage />} />
           <Route path="/dashboard" element={<DashboardPage />} />
@@ -38,3 +44,4 @@ export default function App() {
     </AuthProvider>
   );
 }
+

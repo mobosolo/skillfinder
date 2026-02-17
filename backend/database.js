@@ -38,7 +38,9 @@ async function setupDatabase() {
         cv_quota_used INTEGER DEFAULT 0,
         sector TEXT,
         company_size TEXT,
-        logo_url TEXT
+        logo_url TEXT,
+        stripe_customer_id TEXT,
+        stripe_subscription_id TEXT
       );
 
       CREATE TABLE IF NOT EXISTS jobs (
