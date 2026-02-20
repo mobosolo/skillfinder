@@ -1,7 +1,8 @@
-import { DashboardLayout } from '../components/DashboardLayout';
+﻿import { DashboardLayout } from '../components/DashboardLayout';
 import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { Plus, Mail, Shield, Edit, Trash2, UserPlus } from 'lucide-react';
+import { ConfirmModal } from '../components/ConfirmModal';
 
 interface TeamMember {
   id: number;
@@ -14,18 +15,18 @@ interface TeamMember {
 const rolesData = [ // Renamed to rolesData to avoid conflict with `roles` constant below
   {
     name: 'Admin',
-    description: 'Accès complet à toutes les fonctionnalités',
-    permissions: ['Gérer l\'équipe', 'Gérer l\'abonnement', 'Téléverser CV', 'Voir résultats', 'Gérer postes']
+    description: 'AccÃ¨s complet Ã  toutes les fonctionnalitÃ©s',
+    permissions: ['GÃ©rer l\'Ã©quipe', 'GÃ©rer l\'abonnement', 'TÃ©lÃ©verser CV', 'Voir rÃ©sultats', 'GÃ©rer postes']
   },
   {
     name: 'Recruteur',
-    description: 'Peut gérer les recrutements',
-    permissions: ['Téléverser CV', 'Voir résultats', 'Gérer postes', 'Shortlister candidats']
+    description: 'Peut gÃ©rer les recrutements',
+    permissions: ['TÃ©lÃ©verser CV', 'Voir rÃ©sultats', 'GÃ©rer postes', 'Shortlister candidats']
   },
   {
     name: 'Viewer',
-    description: 'Accès en lecture seule',
-    permissions: ['Voir résultats', 'Voir postes', 'Exporter rapports']
+    description: 'AccÃ¨s en lecture seule',
+    permissions: ['Voir rÃ©sultats', 'Voir postes', 'Exporter rapports']
   }
 ];
 
@@ -37,6 +38,7 @@ export function TeamManagementPage() {
   const [showModal, setShowModal] = useState(false);
   const [editingMember, setEditingMember] = useState<TeamMember | null>(null);
   const [formData, setFormData] = useState({ name: '', email: '', role: 'Recruteur' as TeamMember['role'] });
+  const [memberToDelete, setMemberToDelete] = useState<TeamMember | null>(null);
 
   const fetchTeamMembers = async () => {
     if (!user?.token) return;
@@ -111,11 +113,13 @@ export function TeamManagementPage() {
       handleModalClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An unknown error occurred');
+    } finally {
+      setMemberToDelete(null);
     }
   };
 
   const handleDelete = async (id: number) => {
-    if (!user?.token || !window.confirm("Êtes-vous sûr de vouloir supprimer ce membre ?")) return;
+    if (!user?.token) return;
 
     try {
       const response = await fetch(`http://localhost:3001/api/team/${id}`, {
@@ -130,6 +134,8 @@ export function TeamManagementPage() {
       await fetchTeamMembers();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An unknown error occurred');
+    } finally {
+      setMemberToDelete(null);
     }
   };
   
@@ -153,8 +159,8 @@ export function TeamManagementPage() {
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
-            <h1 className="text-gray-900 mb-2">Gestion de l\'équipe RH</h1>
-            <p className="text-gray-600">Gérez les membres de votre équipe et leurs accès</p>
+            <h1 className="text-gray-900 mb-2">Gestion de l\'Ã©quipe RH</h1>
+            <p className="text-gray-600">GÃ©rez les membres de votre Ã©quipe et leurs accÃ¨s</p>
           </div>
           <button
             onClick={() => handleModalOpen()}
@@ -183,7 +189,7 @@ export function TeamManagementPage() {
 
         {/* Roles Info */}
         <div className="bg-white rounded-xl border border-gray-200 p-8">
-          <h2 className="text-gray-900 mb-6">Rôles et permissions</h2>
+          <h2 className="text-gray-900 mb-6">RÃ´les et permissions</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {rolesData.map((role, index) => (
               <div key={index} className="p-6 border border-gray-200 rounded-xl">
@@ -212,7 +218,7 @@ export function TeamManagementPage() {
 
         {/* Team Members List */}
         <div className="bg-white rounded-xl border border-gray-200 p-8">
-          <h2 className="text-gray-900 mb-6">Membres de l\'équipe</h2>
+          <h2 className="text-gray-900 mb-6">Membres de l\'Ã©quipe</h2>
           {loading ? <p>Chargement...</p> : (
             <div className="overflow-x-auto">
               <table className="w-full">
@@ -220,7 +226,7 @@ export function TeamManagementPage() {
                   <tr>
                     <th className="text-left text-gray-700 py-3 px-4">Nom</th>
                     <th className="text-left text-gray-700 py-3 px-4">Email</th>
-                    <th className="text-left text-gray-700 py-3 px-4">Rôle</th>
+                    <th className="text-left text-gray-700 py-3 px-4">RÃ´le</th>
                     <th className="text-left text-gray-700 py-3 px-4">Date d\'ajout</th>
                     <th className="text-left text-gray-700 py-3 px-4">Actions</th>
                   </tr>
@@ -239,7 +245,7 @@ export function TeamManagementPage() {
                           <button onClick={() => handleModalOpen(member)} className="p-2 text-sky-600 hover:bg-sky-50 rounded-lg transition-colors">
                             <Edit size={18} />
                           </button>
-                          <button onClick={() => handleDelete(member.id)} className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors">
+                          <button onClick={() => setMemberToDelete(member)} className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors">
                             <Trash2 size={18} />
                           </button>
                         </div>
@@ -282,7 +288,7 @@ export function TeamManagementPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-gray-700 mb-2">Rôle</label>
+                  <label className="block text-gray-700 mb-2">RÃ´le</label>
                   <select
                     value={formData.role}
                     onChange={(e) => setFormData({ ...formData, role: e.target.value as TeamMember['role'] })}
@@ -306,7 +312,24 @@ export function TeamManagementPage() {
             </div>
           </div>
         )}
+        <ConfirmModal
+          open={!!memberToDelete}
+          title="Supprimer ce membre"
+          message={
+            memberToDelete
+              ? `Confirmer la suppression du membre ${memberToDelete.email} ?`
+              : ""
+          }
+          confirmText="Supprimer"
+          onConfirm={() => {
+            if (memberToDelete) {
+              handleDelete(memberToDelete.id);
+            }
+          }}
+          onCancel={() => setMemberToDelete(null)}
+        />
       </div>
     </DashboardLayout>
   );
 }
+

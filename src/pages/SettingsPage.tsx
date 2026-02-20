@@ -1,36 +1,68 @@
-import { DashboardLayout } from '../components/DashboardLayout';
-import { useState } from 'react';
-import { Building2, Mail, Key, Save, Upload } from 'lucide-react';
+﻿import { DashboardLayout } from '../components/DashboardLayout';
+import { useEffect, useRef, useState } from 'react';
+import { Building2, Mail, Save, Upload } from 'lucide-react';
+import { useCompanyData } from '../hooks/useCompanyData';
+
+const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:3001';
 
 export function SettingsPage() {
-  const [companyData, setCompanyData] = useState({
-    name: 'TechCorp',
-    email: 'contact@techcorp.com',
-    domain: 'techcorp.com',
-    apiKey: 'sk_live_••••••••••••••••••••••••••••'
+  const { companyData, loading, error, updateCompanyInfo, uploadCompanyLogo } = useCompanyData();
+  const [formData, setFormData] = useState({
+    company_name: '',
+    email: '',
+    sector: '',
+    company_size: ''
   });
+  const [saving, setSaving] = useState(false);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const [logo, setLogo] = useState<string | null>(null);
+  useEffect(() => {
+    if (companyData) {
+      setFormData({
+        company_name: companyData.company_name ?? '',
+        email: companyData.email ?? '',
+        sector: companyData.sector ?? '',
+        company_size: companyData.company_size ?? ''
+      });
+    }
+  }, [companyData]);
 
-  const handleLogoUpload = () => {
-    // Simulate logo upload
-    setLogo('https://images.unsplash.com/photo-1549924231-f129b911e442?w=200&h=200&fit=crop');
+  const handleLogoClick = () => {
+    fileInputRef.current?.click();
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleLogoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      await uploadCompanyLogo(file);
+    } finally {
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    }
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    alert('Paramètres enregistrés avec succès !');
-  };
-
-  const generateNewApiKey = () => {
-    const newKey = 'sk_live_' + Math.random().toString(36).substring(2, 15);
-    setCompanyData({ ...companyData, apiKey: newKey });
+    setSuccessMessage(null);
+    setSaving(true);
+    try {
+      await updateCompanyInfo({
+        company_name: formData.company_name,
+        sector: formData.sector || null,
+        company_size: formData.company_size || null
+      });
+      setSuccessMessage('Paramètres enregistrés avec succès.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
     <DashboardLayout>
       <div className="space-y-8">
-        {/* Header */}
         <div>
           <h1 className="text-gray-900 mb-2">Paramètres de l'entreprise</h1>
           <p className="text-gray-600">
@@ -38,25 +70,49 @@ export function SettingsPage() {
           </p>
         </div>
 
-        {/* Company Logo */}
+        {successMessage && (
+          <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm">
+            {successMessage}
+          </div>
+        )}
+
+        {error && (
+          <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">
+            {error}
+          </div>
+        )}
+
         <div className="bg-white rounded-xl border border-gray-200 p-8">
           <h2 className="text-gray-900 mb-6">Logo de l'entreprise</h2>
           <div className="flex items-center gap-6">
             <div className="w-32 h-32 border-2 border-dashed border-gray-300 rounded-xl flex items-center justify-center overflow-hidden">
-              {logo ? (
-                <img src={logo} alt="Logo" className="w-full h-full object-cover" />
+              {companyData?.logo_url ? (
+                <img
+                  src={`${apiBase}${companyData.logo_url}`}
+                  alt="Logo"
+                  className="w-full h-full object-cover"
+                />
               ) : (
                 <Building2 className="text-gray-400" size={48} />
               )}
             </div>
             <div>
               <button
-                onClick={handleLogoUpload}
+                type="button"
+                onClick={handleLogoClick}
                 className="px-6 py-3 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors flex items-center gap-2 mb-2"
+                disabled={loading}
               >
                 <Upload size={20} />
                 Téléverser un logo
               </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handleLogoChange}
+              />
               <p className="text-gray-500">
                 Format recommandé: PNG ou JPG, 400x400px minimum
               </p>
@@ -64,12 +120,10 @@ export function SettingsPage() {
           </div>
         </div>
 
-        {/* Company Information */}
         <div className="bg-white rounded-xl border border-gray-200 p-8">
           <h2 className="text-gray-900 mb-6">Informations de l'entreprise</h2>
           <form onSubmit={handleSave} className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {/* Company Name */}
               <div>
                 <label className="block text-gray-700 mb-2">
                   Nom de l'entreprise
@@ -78,14 +132,14 @@ export function SettingsPage() {
                   <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
                   <input
                     type="text"
-                    value={companyData.name}
-                    onChange={(e) => setCompanyData({...companyData, name: e.target.value})}
+                    value={formData.company_name}
+                    onChange={(e) => setFormData({ ...formData, company_name: e.target.value })}
                     className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    required
                   />
                 </div>
               </div>
 
-              {/* Company Email */}
               <div>
                 <label className="block text-gray-700 mb-2">
                   Email de contact
@@ -94,47 +148,61 @@ export function SettingsPage() {
                   <Mail className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
                   <input
                     type="email"
-                    value={companyData.email}
-                    onChange={(e) => setCompanyData({...companyData, email: e.target.value})}
-                    className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                  />
-                </div>
-              </div>
-
-              {/* Email Domain */}
-              <div className="md:col-span-2">
-                <label className="block text-gray-700 mb-2">
-                  Domaine email de l'entreprise
-                </label>
-                <div className="relative">
-                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
-                  <input
-                    type="text"
-                    value={companyData.domain}
-                    onChange={(e) => setCompanyData({...companyData, domain: e.target.value})}
-                    className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                    placeholder="entreprise.com"
+                    value={formData.email}
+                    className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg bg-gray-50 text-gray-600"
+                    readOnly
                   />
                 </div>
                 <p className="text-gray-500 mt-2">
-                  Seuls les emails avec ce domaine pourront rejoindre votre équipe
+                  L'email de contact est géré par l'administrateur de votre compte.
                 </p>
+              </div>
+
+              <div>
+                <label className="block text-gray-700 mb-2">
+                  Secteur d'activité
+                </label>
+                <input
+                  type="text"
+                  value={formData.sector}
+                  onChange={(e) => setFormData({ ...formData, sector: e.target.value })}
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  placeholder="Ex: Technologie, Finance..."
+                />
+              </div>
+
+              <div>
+                <label className="block text-gray-700 mb-2">
+                  Taille de l'entreprise
+                </label>
+                <select
+                  value={formData.company_size}
+                  onChange={(e) => setFormData({ ...formData, company_size: e.target.value })}
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                >
+                  <option value="">Sélectionnez</option>
+                  <option value="1-10">1-10 employés</option>
+                  <option value="11-50">11-50 employés</option>
+                  <option value="51-200">51-200 employés</option>
+                  <option value="201-500">201-500 employés</option>
+                  <option value="500+">500+ employés</option>
+                </select>
               </div>
             </div>
 
             <div className="flex justify-end">
               <button
                 type="submit"
-                className="px-6 py-3 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors flex items-center gap-2"
+                className="px-6 py-3 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                disabled={saving || loading}
               >
                 <Save size={20} />
-                Enregistrer les modifications
+                {saving ? 'Enregistrement...' : 'Enregistrer les modifications'}
               </button>
             </div>
           </form>
         </div>
 
-        {/* API Keys (Enterprise Only) */}
         <div className="bg-white rounded-xl border border-gray-200 p-8">
           <div className="flex items-center justify-between mb-6">
             <div>
@@ -147,126 +215,22 @@ export function SettingsPage() {
               Plan Enterprise
             </span>
           </div>
-
-          <div className="space-y-4">
-            <div>
-              <label className="block text-gray-700 mb-2">
-                Clé API de production
-              </label>
-              <div className="flex gap-3">
-                <div className="relative flex-1">
-                  <Key className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
-                  <input
-                    type="text"
-                    value={companyData.apiKey}
-                    readOnly
-                    className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg bg-gray-50"
-                  />
-                </div>
-                <button
-                  onClick={generateNewApiKey}
-                  className="px-6 py-3 bg-sky-600 text-white rounded-lg hover:bg-sky-700 transition-colors whitespace-nowrap"
-                >
-                  Regénérer
-                </button>
-              </div>
-              <p className="text-red-600 mt-2 text-sm">
-                ⚠️ Ne partagez jamais votre clé API. Elle donne accès complet à votre compte.
-              </p>
-            </div>
-
-            {/* API Documentation Link */}
-            <div className="p-4 bg-sky-50 border border-sky-200 rounded-lg">
-              <h3 className="text-gray-900 mb-2">Documentation API</h3>
-              <p className="text-gray-600 mb-3">
-                Consultez notre documentation pour intégrer l'API SkillFinder dans vos applications.
-              </p>
-              <a
-                href="#"
-                className="text-sky-600 hover:text-sky-700 transition-colors"
-              >
-                Voir la documentation →
-              </a>
-            </div>
+          <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg text-amber-700 text-sm">
+            Bientôt disponible.
           </div>
         </div>
 
-        {/* Notifications Settings */}
         <div className="bg-white rounded-xl border border-gray-200 p-8">
           <h2 className="text-gray-900 mb-6">Préférences de notification</h2>
-          <div className="space-y-4">
-            <label className="flex items-center justify-between p-4 border border-gray-200 rounded-lg cursor-pointer hover:bg-gray-50">
-              <div>
-                <div className="text-gray-900 mb-1">Analyses terminées</div>
-                <div className="text-gray-600">Recevoir un email quand l'analyse est terminée</div>
-              </div>
-              <input
-                type="checkbox"
-                defaultChecked
-                className="w-5 h-5 text-emerald-600 border-gray-300 rounded focus:ring-emerald-500"
-              />
-            </label>
-
-            <label className="flex items-center justify-between p-4 border border-gray-200 rounded-lg cursor-pointer hover:bg-gray-50">
-              <div>
-                <div className="text-gray-900 mb-1">Nouveaux candidats shortlistés</div>
-                <div className="text-gray-600">Notification pour chaque nouveau candidat shortlisté</div>
-              </div>
-              <input
-                type="checkbox"
-                defaultChecked
-                className="w-5 h-5 text-emerald-600 border-gray-300 rounded focus:ring-emerald-500"
-              />
-            </label>
-
-            <label className="flex items-center justify-between p-4 border border-gray-200 rounded-lg cursor-pointer hover:bg-gray-50">
-              <div>
-                <div className="text-gray-900 mb-1">Quota d'abonnement</div>
-                <div className="text-gray-600">Alerte quand vous atteignez 80% de votre quota mensuel</div>
-              </div>
-              <input
-                type="checkbox"
-                defaultChecked
-                className="w-5 h-5 text-emerald-600 border-gray-300 rounded focus:ring-emerald-500"
-              />
-            </label>
-
-            <label className="flex items-center justify-between p-4 border border-gray-200 rounded-lg cursor-pointer hover:bg-gray-50">
-              <div>
-                <div className="text-gray-900 mb-1">Newsletter produit</div>
-                <div className="text-gray-600">Recevoir les actualités et nouvelles fonctionnalités</div>
-              </div>
-              <input
-                type="checkbox"
-                className="w-5 h-5 text-emerald-600 border-gray-300 rounded focus:ring-emerald-500"
-              />
-            </label>
+          <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg text-amber-700 text-sm">
+            Bientôt disponible.
           </div>
         </div>
 
-        {/* Danger Zone */}
         <div className="bg-white rounded-xl border-2 border-red-200 p-8">
           <h2 className="text-red-900 mb-6">Zone de danger</h2>
-          <div className="space-y-4">
-            <div className="flex items-center justify-between p-4 border border-red-200 rounded-lg">
-              <div>
-                <div className="text-gray-900 mb-1">Supprimer toutes les données</div>
-                <div className="text-gray-600">Supprimer tous les CV et résultats d'analyse</div>
-              </div>
-              <button className="px-4 py-2 bg-red-100 text-red-700 rounded-lg hover:bg-red-200 transition-colors">
-                Supprimer
-              </button>
-            </div>
-
-            <div className="flex items-center justify-between p-4 border border-red-200 rounded-lg">
-              <div>
-                <div className="text-gray-900 mb-1">Supprimer le compte</div>
-                <div className="text-gray-600">Supprimer définitivement votre compte entreprise</div>
-              </div>
-              <button className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors">
-                Supprimer le compte
-              </button>
-            </div>
+          <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg text-amber-700 text-sm">
+            Bientôt disponible.
           </div>
         </div>
       </div>

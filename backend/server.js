@@ -146,6 +146,7 @@ const candidatesRoutes = require('./routes/candidates'); // Import candidates ro
 const subscriptionsRoutes = require('./routes/subscriptions'); // Import subscriptions routes
 const teamRoutes = require('./routes/team'); // Import team routes
 const companyRoutes = require('./routes/company'); // Import company routes
+const adminRoutes = require('./routes/admin'); // Import admin routes
 
 // API Routes
 app.use('/api/auth', authRoutes);
@@ -154,6 +155,7 @@ app.use('/api/candidates', candidatesRoutes); // Mount candidates routes
 app.use('/api/subscriptions', subscriptionsRoutes); // Mount subscriptions routes
 app.use('/api/team', teamRoutes); // Mount team routes
 app.use('/api/company', companyRoutes); // Mount company routes
+app.use('/api/admin', adminRoutes); // Mount admin routes
 
 // Basic route to check if the server is running
 app.get('/', (req, res) => {

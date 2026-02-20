@@ -69,9 +69,40 @@ export function UploadPage() {
     fetchJobs();
   }, [isAuthenticated, user?.token]);
 
+  const isSupportedCvFile = (file: File) => {
+    const mime = file.type?.toLowerCase() || "";
+    const name = file.name?.toLowerCase() || "";
+    const isPdf =
+      mime === "application/pdf" ||
+      mime === "application/x-pdf" ||
+      mime === "text/pdf" ||
+      name.endsWith(".pdf");
+    const isDocx =
+      mime ===
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
+      name.endsWith(".docx");
+    return isPdf || isDocx;
+  };
+
   const handleFiles = (selectedFiles: FileList | null) => {
     if (selectedFiles) {
-      setFiles((prev) => [...prev, ...Array.from(selectedFiles)]);
+      const incoming = Array.from(selectedFiles);
+      const validFiles = incoming.filter(isSupportedCvFile);
+      const invalidFiles = incoming.filter((file) => !isSupportedCvFile(file));
+
+      if (invalidFiles.length > 0) {
+        setError(
+          `Format non supporte: ${invalidFiles
+            .map((file) => file.name)
+            .join(", ")}. Formats acceptes: PDF, DOCX.`
+        );
+      } else {
+        setError(null);
+      }
+
+      if (validFiles.length > 0) {
+        setFiles((prev) => [...prev, ...validFiles]);
+      }
     }
   };
 

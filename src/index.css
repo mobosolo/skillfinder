@@ -14,6 +14,7 @@
       --tw-skew-x: skewX(0);
       --tw-skew-y: skewY(0);
       --tw-space-y-reverse: 0;
+      --tw-divide-y-reverse: 0;
       --tw-border-style: solid;
       --tw-gradient-position: initial;
       --tw-gradient-from: #0000;
@@ -74,6 +75,7 @@
     --color-red-50: oklch(.971 .013 17.38);
     --color-red-100: oklch(.936 .032 17.717);
     --color-red-200: oklch(.885 .062 18.334);
+    --color-red-500: oklch(.637 .237 25.331);
     --color-red-600: oklch(.577 .245 27.325);
     --color-red-700: oklch(.505 .213 27.518);
     --color-red-900: oklch(.396 .141 25.723);
@@ -101,6 +103,8 @@
     --color-sky-600: oklch(.588 .158 241.966);
     --color-sky-700: oklch(.5 .134 242.749);
     --color-sky-900: oklch(.391 .09 240.876);
+    --color-blue-100: oklch(.932 .032 255.585);
+    --color-blue-600: oklch(.546 .245 262.881);
     --color-purple-50: oklch(.977 .014 308.299);
     --color-purple-100: oklch(.946 .033 307.174);
     --color-purple-600: oklch(.558 .288 302.321);
@@ -123,6 +127,8 @@
     --container-3xl: 48rem;
     --container-4xl: 56rem;
     --container-7xl: 80rem;
+    --text-xs: .75rem;
+    --text-xs--line-height: calc(1 / .75);
     --text-sm: .875rem;
     --text-sm--line-height: calc(1.25 / .875);
     --text-base: 1rem;
@@ -285,6 +291,9 @@
     letter-spacing: inherit;
     color: inherit;
     opacity: 1;
+    --lightningcss-light: initial;
+    --lightningcss-dark: ;
+    color-scheme: light;
     background-color: #0000;
     border-radius: 0;
   }
@@ -296,6 +305,9 @@
     letter-spacing: inherit;
     color: inherit;
     opacity: 1;
+    --lightningcss-light: initial;
+    --lightningcss-dark: ;
+    color-scheme: light;
     background-color: #0000;
     border-radius: 0;
   }
@@ -747,6 +759,10 @@
     height: calc(var(--spacing) * 16);
   }
 
+  .h-20 {
+    height: calc(var(--spacing) * 20);
+  }
+
   .h-24 {
     height: calc(var(--spacing) * 24);
   }
@@ -793,6 +809,10 @@
 
   .w-2 {
     width: calc(var(--spacing) * 2);
+  }
+
+  .w-3 {
+    width: calc(var(--spacing) * 3);
   }
 
   .w-4 {
@@ -875,6 +895,10 @@
     max-width: var(--container-md);
   }
 
+  .min-w-0 {
+    min-width: calc(var(--spacing) * 0);
+  }
+
   .flex-1 {
     flex: 1;
   }
@@ -924,6 +948,14 @@
     grid-template-columns: repeat(1, minmax(0, 1fr));
   }
 
+  .grid-cols-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .grid-cols-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
   .flex-col {
     flex-direction: column;
   }
@@ -958,6 +990,10 @@
 
   .gap-1 {
     gap: calc(var(--spacing) * 1);
+  }
+
+  .gap-1\.5 {
+    gap: calc(var(--spacing) * 1.5);
   }
 
   .gap-2 {
@@ -1018,6 +1054,18 @@
     --tw-space-y-reverse: 0;
     margin-block-start: calc(calc(var(--spacing) * 8) * var(--tw-space-y-reverse));
     margin-block-end: calc(calc(var(--spacing) * 8) * calc(1 - var(--tw-space-y-reverse)));
+  }
+
+  :where(.divide-y > :not(:last-child)) {
+    --tw-divide-y-reverse: 0;
+    border-bottom-style: var(--tw-border-style);
+    border-top-style: var(--tw-border-style);
+    border-top-width: calc(1px * var(--tw-divide-y-reverse));
+    border-bottom-width: calc(1px * calc(1 - var(--tw-divide-y-reverse)));
+  }
+
+  :where(.divide-gray-200 > :not(:last-child)) {
+    border-color: var(--color-gray-200);
   }
 
   .truncate {
@@ -1153,8 +1201,16 @@
     border-color: var(--color-sky-200);
   }
 
+  .border-transparent {
+    border-color: #0000;
+  }
+
   .bg-\[\#0EA5E9\]\/5 {
     background-color: oklab(68.4687% -.0798356 -.124464 / .05);
+  }
+
+  .bg-\[\#0EA5E9\]\/10 {
+    background-color: oklab(68.4687% -.0798356 -.124464 / .1);
   }
 
   .bg-\[\#10B981\] {
@@ -1165,8 +1221,16 @@
     background-color: oklab(69.5873% -.142158 .0448781 / .05);
   }
 
+  .bg-\[\#10B981\]\/10 {
+    background-color: oklab(69.5873% -.142158 .0448781 / .1);
+  }
+
   .bg-black {
     background-color: var(--color-black);
+  }
+
+  .bg-blue-100 {
+    background-color: var(--color-blue-100);
   }
 
   .bg-emerald-50 {
@@ -1688,6 +1752,11 @@
     line-height: var(--tw-leading, var(--text-xl--line-height));
   }
 
+  .text-xs {
+    font-size: var(--text-xs);
+    line-height: var(--tw-leading, var(--text-xs--line-height));
+  }
+
   .leading-relaxed {
     --tw-leading: var(--leading-relaxed);
     line-height: var(--leading-relaxed);
@@ -1717,12 +1786,20 @@
     white-space: nowrap;
   }
 
+  .text-\[\#0EA5E9\] {
+    color: #0ea5e9;
+  }
+
   .text-\[\#10B981\] {
     color: #10b981;
   }
 
   .text-\[\#10B981\]\/10 {
     color: oklab(69.5873% -.142158 .0448781 / .1);
+  }
+
+  .text-blue-600 {
+    color: var(--color-blue-600);
   }
 
   .text-emerald-500 {
@@ -1765,6 +1842,10 @@
     color: var(--color-gray-900);
   }
 
+  .text-orange-500 {
+    color: var(--color-orange-500);
+  }
+
   .text-orange-600 {
     color: var(--color-orange-600);
   }
@@ -1779,6 +1860,10 @@
 
   .text-purple-700 {
     color: var(--color-purple-700);
+  }
+
+  .text-red-500 {
+    color: var(--color-red-500);
   }
 
   .text-red-600 {
@@ -1976,8 +2061,20 @@
   }
 
   @media (hover: hover) {
+    .group-hover\:text-\[\#0EA5E9\]:is(:where(.group):hover *) {
+      color: #0ea5e9;
+    }
+  }
+
+  @media (hover: hover) {
     .group-hover\:text-\[\#10B981\]:is(:where(.group):hover *) {
       color: #10b981;
+    }
+  }
+
+  @media (hover: hover) {
+    .group-hover\:text-red-600:is(:where(.group):hover *) {
+      color: var(--color-red-600);
     }
   }
 
@@ -2009,6 +2106,12 @@
   }
 
   @media (hover: hover) {
+    .hover\:border-gray-200:hover {
+      border-color: var(--color-gray-200);
+    }
+  }
+
+  @media (hover: hover) {
     .hover\:border-gray-300:hover {
       border-color: var(--color-gray-300);
     }
@@ -2017,6 +2120,18 @@
   @media (hover: hover) {
     .hover\:border-gray-400:hover {
       border-color: var(--color-gray-400);
+    }
+  }
+
+  @media (hover: hover) {
+    .hover\:bg-\[\#0EA5E9\]\/10:hover {
+      background-color: oklab(68.4687% -.0798356 -.124464 / .1);
+    }
+  }
+
+  @media (hover: hover) {
+    .hover\:bg-\[\#10B981\]\/10:hover {
+      background-color: oklab(69.5873% -.142158 .0448781 / .1);
     }
   }
 
@@ -2562,6 +2677,12 @@ html {
 }
 
 @property --tw-space-y-reverse {
+  syntax: "*";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --tw-divide-y-reverse {
   syntax: "*";
   inherits: false;
   initial-value: 0;

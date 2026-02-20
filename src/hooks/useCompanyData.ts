@@ -59,16 +59,21 @@ export function useCompanyData() {
       if (!response.ok) {
         throw new Error(data.message || 'Failed to update company information');
       }
-      setCompanyData(data);
+      const mergedData: CompanyData = {
+        ...companyData,
+        ...data,
+        email: data.email ?? companyData.email
+      };
+      setCompanyData(mergedData);
       // Also update the user context if company_name or email changes
       if (updateUser && (updatedFields.company_name || updatedFields.email)) {
         updateUser({ 
           ...user, 
-          company_name: data.company_name, 
-          email: data.email 
+          company_name: mergedData.company_name, 
+          email: mergedData.email 
         });
       }
-      return data;
+      return mergedData;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An unknown error occurred while updating company info');
       throw err; // Re-throw to allow caller to handle

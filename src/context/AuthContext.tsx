@@ -10,10 +10,12 @@ interface User {
   id: string;
   name: string;
   email: string;
-  company_name: string; // Updated from 'company' to 'company_name'
+  company_name: string; // From backend
+  company: string; // Alias for UI compatibility
   role: string;
   plan: string;
   token?: string; // Add token for session management
+  isAdmin?: boolean;
 }
 
 interface AuthContextType {
@@ -21,6 +23,7 @@ interface AuthContextType {
   login: (email: string, password: string) => Promise<void>;
   logout: () => void;
   signup: (data: any) => Promise<void>;
+  updateUser?: (updates: Partial<User>) => void;
   isAuthenticated: boolean;
 }
 
@@ -38,7 +41,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Here you might want to validate the token with the backend
         // For now, we'll just parse the stored user data
         const parsedUser = JSON.parse(storedUser);
-        setUser({ ...parsedUser, token: storedToken });
+        const derivedIsAdmin =
+          typeof parsedUser?.isAdmin === "boolean"
+            ? parsedUser.isAdmin
+            : String(parsedUser?.email || "").includes("admin");
+        setUser({
+          ...parsedUser,
+          token: storedToken,
+          isAdmin: derivedIsAdmin,
+          company:
+            parsedUser?.company ?? parsedUser?.company_name ?? "Entreprise",
+        });
       }
     } catch (error) {
       console.error("Failed to load user from localStorage", error);
@@ -72,9 +85,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       name: result.user.company_name, // Use company_name from backend
       email: result.user.email,
       company_name: result.user.company_name,
+      company: result.user.company_name,
       role: "Admin", // Default role for now
       plan: "Pro", // Default plan for now
       token: result.token,
+      isAdmin: String(result.user.email || "").includes("admin"),
     };
 
     setUser(loggedInUser);
@@ -86,6 +101,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
     localStorage.removeItem("token");
     localStorage.removeItem("user");
+  };
+
+  const updateUser = (updates: Partial<User>) => {
+    setUser((prev) => {
+      if (!prev) return prev;
+      const nextUser = { ...prev, ...updates };
+      localStorage.setItem("user", JSON.stringify(nextUser));
+      return nextUser;
+    });
   };
 
   const signup = async (data: any) => {
@@ -123,7 +147,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, login, logout, signup, isAuthenticated: !!user }}
+      value={{ user, login, logout, signup, updateUser, isAuthenticated: !!user }}
     >
       {children}
     </AuthContext.Provider>

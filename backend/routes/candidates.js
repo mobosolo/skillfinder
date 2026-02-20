@@ -1,9 +1,9 @@
-const express = require("express");
+﻿const express = require("express");
 const { getPool } = require("../database");
 const authMiddleware = require("../middleware/authMiddleware");
 const fetch = require("node-fetch").default;
 const multer = require("multer");
-const pdf = require("pdf-parse");
+const { PDFParse } = require("pdf-parse");
 const mammoth = require("mammoth");
 
 const router = express.Router();
@@ -22,14 +22,39 @@ if (!GEMINI_API_KEY) {
 
 router.use(authMiddleware);
 
+const PDF_MIME_TYPES = new Set([
+  "application/pdf",
+  "application/x-pdf",
+  "text/pdf",
+]);
+
+const DOCX_MIME_TYPES = new Set([
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+]);
+
+function isPdfFile(file) {
+  return (
+    PDF_MIME_TYPES.has(file.mimetype) || /\.pdf$/i.test(file.originalname || "")
+  );
+}
+
+function isDocxFile(file) {
+  return (
+    DOCX_MIME_TYPES.has(file.mimetype) ||
+    /\.docx$/i.test(file.originalname || "")
+  );
+}
+
 async function extractTextFromFile(file) {
-  if (file.mimetype === "application/pdf") {
-    const data = await pdf(file.buffer);
-    return data.text;
-  } else if (
-    file.mimetype ===
-    "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-  ) {
+  if (isPdfFile(file)) {
+    const parser = new PDFParse({ data: file.buffer });
+    try {
+      const result = await parser.getText();
+      return result.text || "";
+    } finally {
+      await parser.destroy();
+    }
+  } else if (isDocxFile(file)) {
     const result = await mammoth.extractRawText({ buffer: file.buffer });
     return result.value;
   } else {
@@ -38,7 +63,7 @@ async function extractTextFromFile(file) {
 }
 
 function extractEmail(text) {
-  const emailRegex = /["w.-]+@(["w-]+\.)+["w-]{2,4}/;
+  const emailRegex = /[\w.-]+@([\w-]+\.)+[\w-]{2,}/;
   const match = text.match(emailRegex);
   return match ? match[0] : null;
 }
@@ -54,6 +79,16 @@ function extractLocation(text) {
     /(Paris|Lyon|Marseille|Toulouse|Nice|Nantes|Strasbourg|Montpellier|Bordeaux|Lille|France|Belgique|Suisse|Canada)\b/i;
   const match = text.match(locationRegex);
   return match ? match[0] : null;
+}
+
+function normalizeOptionalString(value) {
+  if (value == null) return null;
+  const text = String(value).trim();
+  if (!text) return null;
+  if (["n/a", "na", "none", "null", "inconnu", "unknown"].includes(text.toLowerCase())) {
+    return null;
+  }
+  return text;
 }
 
 router.get("/", async (req, res) => {
@@ -131,6 +166,17 @@ router.post("/", upload.array("cvFiles"), async (req, res) => {
       .json({ message: "L'ID du poste et au moins un fichier CV sont requis." });
   }
 
+  const unsupportedFiles = files.filter(
+    (file) => !isPdfFile(file) && !isDocxFile(file)
+  );
+  if (unsupportedFiles.length > 0) {
+    return res.status(400).json({
+      message: `Formats non supportes: ${unsupportedFiles
+        .map((f) => f.originalname)
+        .join(", ")}. Formats acceptes: PDF, DOCX.`,
+    });
+  }
+
   if (!GEMINI_API_KEY) {
     return res
       .status(500)
@@ -165,7 +211,8 @@ router.post("/", upload.array("cvFiles"), async (req, res) => {
       return res.status(404).json({ message: "Utilisateur non trouvé." });
     }
     const user = userResult.rows[0];
-    if (user.cv_quota_used + files.length > user.cv_quota_limit) {
+    const hasUnlimitedCvQuota = user.cv_quota_limit === -1;
+    if (!hasUnlimitedCvQuota && user.cv_quota_used + files.length > user.cv_quota_limit) {
       return res
         .status(403)
         .json({
@@ -222,9 +269,12 @@ router.post("/", upload.array("cvFiles"), async (req, res) => {
                       text: `En tant qu'expert en recrutement, veuillez évaluer le CV suivant par rapport à la description de poste fournie.
                     CV: ${cvText}
                     Description de poste: ${jobDescription}
-                    Fournissez un score de pertinence (0-100, entier) et un bref résumé de 3 à 5 phrases mettant en évidence les points forts et l'adéquation du candidat avec le poste, ainsi que les éventuelles lacunes.
+                    Fournissez:
+                    - un score de pertinence (0-100, entier)
+                    - un bref résumé de 3 à 5 phrases mettant en évidence les points forts et l'adéquation du candidat avec le poste, ainsi que les éventuelles lacunes
+                    - email, phone et location extraits du CV (ou null si absent)
                     La réponse doit être UNIQUEMENT un objet JSON, sans aucun Markdown (par exemple, 
-                    JSON attendu: {"score": <number>, "summary": "<string>"}`,
+                    JSON attendu: {"score": <number>, "summary": "<string>", "email": "<string|null>", "phone": "<string|null>", "location": "<string|null>"})`,
                     },
                   ],
                 },
@@ -246,9 +296,17 @@ router.post("/", upload.array("cvFiles"), async (req, res) => {
 
           try {
             const parsedGemini = JSON.parse(rawJson);
-            score = parsedGemini.score || 0;
+            score = Number(parsedGemini.score) || 0;
             summary = parsedGemini.summary || "Résumé non fourni par l'IA.";
             score = Math.max(0, Math.min(100, score));
+
+            const geminiEmail = normalizeOptionalString(parsedGemini.email);
+            const geminiPhone = normalizeOptionalString(parsedGemini.phone);
+            const geminiLocation = normalizeOptionalString(parsedGemini.location);
+
+            if (!email && geminiEmail) email = geminiEmail;
+            if (!phone && geminiPhone) phone = geminiPhone;
+            if (!location && geminiLocation) location = geminiLocation;
           } catch (jsonParseError) {
             console.error(
               "Erreur d'analyse de la réponse Gemini JSON:",
@@ -425,3 +483,4 @@ router.delete("/:id", async (req, res) => {
 });
 
 module.exports = router;
+

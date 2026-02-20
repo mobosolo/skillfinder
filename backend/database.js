@@ -40,7 +40,8 @@ async function setupDatabase() {
         company_size TEXT,
         logo_url TEXT,
         stripe_customer_id TEXT,
-        stripe_subscription_id TEXT
+        stripe_subscription_id TEXT,
+        created_at TIMESTAMPTZ DEFAULT NOW()
       );
 
       CREATE TABLE IF NOT EXISTS jobs (
@@ -53,7 +54,8 @@ async function setupDatabase() {
         status TEXT NOT NULL DEFAULT 'open',
         date_created TEXT NOT NULL,
         cv_received INTEGER DEFAULT 0,
-        shortlisted INTEGER DEFAULT 0
+        shortlisted INTEGER DEFAULT 0,
+        created_at TIMESTAMPTZ DEFAULT NOW()
       );
 
       CREATE TABLE IF NOT EXISTS candidates (
@@ -65,7 +67,8 @@ async function setupDatabase() {
         summary TEXT,
         email TEXT,
         phone TEXT,
-        location TEXT
+        location TEXT,
+        created_at TIMESTAMPTZ DEFAULT NOW()
       );
 
       CREATE TABLE IF NOT EXISTS team_members (
@@ -76,6 +79,32 @@ async function setupDatabase() {
         role TEXT NOT NULL,
         date_added TIMESTAMPTZ DEFAULT NOW()
       );
+
+      CREATE TABLE IF NOT EXISTS subscription_payments (
+        id SERIAL PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        plan_id INTEGER NOT NULL REFERENCES plans(id),
+        amount INTEGER NOT NULL,
+        currency TEXT NOT NULL DEFAULT 'XOF',
+        status TEXT NOT NULL DEFAULT 'paid',
+        period_start TIMESTAMPTZ NOT NULL,
+        period_end TIMESTAMPTZ NOT NULL,
+        payment_mode TEXT NOT NULL DEFAULT 'mock',
+        invoice_number TEXT,
+        created_at TIMESTAMPTZ DEFAULT NOW()
+      );
+    `);
+
+    await client.query(`
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW();
+      ALTER TABLE jobs ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW();
+      ALTER TABLE candidates ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW();
+    `);
+
+    await client.query(`
+      UPDATE users SET created_at = NOW() WHERE created_at IS NULL;
+      UPDATE jobs SET created_at = COALESCE(created_at, date_created::timestamptz) WHERE created_at IS NULL;
+      UPDATE candidates SET created_at = NOW() WHERE created_at IS NULL;
     `);
 
     await client.query(`
@@ -83,8 +112,13 @@ async function setupDatabase() {
       VALUES
         (1, 'Standard', 'Plan standard avec toutes les fonctionnalités de base.', 25000, 2000, 30),
         (2, 'Pro', 'Plan professionnel avec plus de CV et support prioritaire.', 50000, 10000, 30),
-        (3, 'Enterprise', 'Plan entreprise personnalisé.', 100000, 25000, 30)
-      ON CONFLICT (id) DO NOTHING;
+        (3, 'Enterprise', 'Plan entreprise personnalisé.', 100000, -1, 30)
+      ON CONFLICT (id) DO UPDATE SET
+        name = EXCLUDED.name,
+        description = EXCLUDED.description,
+        price = EXCLUDED.price,
+        cv_limit = EXCLUDED.cv_limit,
+        duration_days = EXCLUDED.duration_days;
     `);
 
     console.log("La base de données PostgreSQL est prête.");
@@ -94,3 +128,4 @@ async function setupDatabase() {
 }
 
 module.exports = { getPool, setupDatabase };
+

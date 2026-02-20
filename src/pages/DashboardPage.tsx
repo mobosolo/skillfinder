@@ -73,7 +73,12 @@ export function DashboardPage() {
   const openJobsCount = jobs.filter(job => job.status === 'open').length;
   const totalCvReceived = jobs.reduce((sum, job) => sum + job.cv_received, 0);
   const totalShortlisted = jobs.reduce((sum, job) => sum + job.shortlisted, 0);
-  const cvsRemaining = subscription ? subscription.cv_quota_limit - subscription.cv_quota_used : 0;
+  const hasUnlimitedCv = subscription?.cv_quota_limit === -1;
+  const cvsRemaining = subscription
+    ? hasUnlimitedCv
+      ? null
+      : subscription.cv_quota_limit - subscription.cv_quota_used
+    : 0;
   
   const recentJobs = jobs.slice(0, 3);
 
@@ -133,7 +138,7 @@ export function DashboardPage() {
                 <FileText className="text-sky-600" size={24} />
               </div>
             </div>
-            <div className="text-gray-900 mb-1">{cvsRemaining}</div>
+            <div className="text-gray-900 mb-1">{hasUnlimitedCv ? 'Illimité' : cvsRemaining}</div>
             <div className="text-gray-600">CV restants</div>
           </motion.div>
 

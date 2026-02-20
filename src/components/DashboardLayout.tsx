@@ -1,4 +1,4 @@
-import { ReactNode } from 'react';
+﻿import { ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { motion } from 'motion/react';
@@ -12,7 +12,10 @@ import {
   Settings, 
   LogOut,
   Menu,
-  X
+  X,
+  Shield,
+  Activity,
+  UserCog
 } from 'lucide-react';
 import { useState } from 'react';
 import { Logo } from './Logo';
@@ -29,6 +32,12 @@ const menuItems = [
   { icon: CreditCard, label: 'Abonnement', path: '/subscription-management' },
   { icon: Users, label: 'Équipe RH', path: '/team' },
   { icon: Settings, label: 'Paramètres', path: '/settings' }
+];
+
+const adminMenuItems = [
+  { icon: Shield, label: 'Admin Dashboard', path: '/admin' },
+  { icon: UserCog, label: 'Gestion Utilisateurs', path: '/admin/users' },
+  { icon: Activity, label: "Logs d'Activité", path: '/admin/logs' }
 ];
 
 export function DashboardLayout({ children }: DashboardLayoutProps) {
@@ -82,12 +91,36 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
               </motion.div>
             );
           })}
+          {user?.isAdmin && adminMenuItems.map((item, index) => {
+            const Icon = item.icon;
+            const isActive = location.pathname === item.path;
+            return (
+              <motion.div
+                key={item.path}
+                initial={{ opacity: 0, x: -20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ duration: 0.3, delay: index * 0.05 }}
+              >
+                <Link
+                  to={item.path}
+                  className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all font-medium ${
+                    isActive
+                      ? 'bg-gradient-to-r from-[#10B981]/10 to-[#0EA5E9]/10 text-[#10B981] shadow-sm'
+                      : 'text-gray-700 hover:bg-gray-50 hover:text-[#10B981]'
+                  }`}
+                >
+                  <Icon size={20} />
+                  <span>{item.label}</span>
+                </Link>
+              </motion.div>
+            );
+          })}
         </nav>
 
         {/* User Info & Logout */}
         <div className="p-4 border-t border-gray-200">
           <div className="mb-3 p-4 bg-gradient-to-r from-[#10B981]/5 to-[#0EA5E9]/5 rounded-xl border border-[#10B981]/10">
-            <div className="font-semibold text-gray-900">{user?.company}</div>
+            <div className="font-semibold text-gray-900">{user?.company_name ?? user?.company}</div>
             <div className="text-sm text-gray-600 truncate">{user?.email}</div>
             <div className="mt-2 inline-flex items-center px-3 py-1 bg-gradient-to-r from-[#10B981] to-[#0EA5E9] text-white rounded-lg text-sm font-semibold">
               Plan {user?.plan}
@@ -142,6 +175,25 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
                 </Link>
               );
             })}
+            {user?.isAdmin && adminMenuItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = location.pathname === item.path;
+              return (
+                <Link
+                  key={item.path}
+                  to={item.path}
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all font-medium ${
+                    isActive
+                      ? 'bg-gradient-to-r from-[#10B981]/10 to-[#0EA5E9]/10 text-[#10B981]'
+                      : 'text-gray-700 hover:bg-gray-50 hover:text-[#10B981]'
+                  }`}
+                >
+                  <Icon size={20} />
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
           </nav>
           <div className="p-4 border-t border-gray-200 absolute bottom-0 left-0 right-0 bg-white">
             <button
@@ -164,3 +216,4 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
     </div>
   );
 }
+

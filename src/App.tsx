@@ -14,6 +14,9 @@ import { TeamManagementPage } from './pages/TeamManagementPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { SubscriptionSuccessPage } from './pages/SubscriptionSuccessPage'; // Import new page
 import { SubscriptionCancelPage } from './pages/SubscriptionCancelPage'; // Import new page
+import { AdminDashboardPage } from './pages/AdminDashboardPage';
+import { AdminUsersPage } from './pages/AdminUsersPage';
+import { AdminActivityLogsPage } from './pages/AdminActivityLogsPage';
 
 export default function App() {
   return (
@@ -39,9 +42,13 @@ export default function App() {
           <Route path="/subscription-management" element={<SubscriptionManagementPage />} />
           <Route path="/team" element={<TeamManagementPage />} />
           <Route path="/settings" element={<SettingsPage />} />
+
+          {/* Admin Routes */}
+          <Route path="/admin" element={<AdminDashboardPage />} />
+          <Route path="/admin/users" element={<AdminUsersPage />} />
+          <Route path="/admin/logs" element={<AdminActivityLogsPage />} />
         </Routes>
       </Router>
     </AuthProvider>
   );
 }
-

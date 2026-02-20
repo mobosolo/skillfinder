@@ -7,7 +7,7 @@ const plans = [
   {
     id: 'standard',
     name: 'Standard',
-    price: '50 000',
+    price: '25 000',
     period: 'mois',
     gradient: 'from-[#0EA5E9] to-[#0EA5E9]',
     features: [
@@ -22,7 +22,7 @@ const plans = [
   {
     id: 'pro',
     name: 'Pro',
-    price: '150 000',
+    price: '50 000',
     period: 'mois',
     gradient: 'from-[#10B981] to-[#0EA5E9]',
     popular: true,
@@ -40,7 +40,7 @@ const plans = [
   {
     id: 'enterprise',
     name: 'Enterprise',
-    price: '600 000',
+    price: '100 000',
     period: 'mois',
     gradient: 'from-[#10B981] to-[#0EA5E9]',
     features: [
@@ -142,7 +142,7 @@ export function Pricing() {
               {/* Price */}
               <div className="mb-8">
                 <div className="flex items-baseline gap-2">
-                  <span className="text-5xl font-bold bg-gradient-to-r ${plan.gradient} bg-clip-text text-transparent">
+                  <span className={`text-5xl font-bold bg-gradient-to-r ${plan.gradient} bg-clip-text text-transparent`}>
                     {plan.price}
                   </span>
                   <span className="text-gray-600 font-medium">FCFA</span>

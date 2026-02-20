@@ -31,32 +31,22 @@ interface UserSubscription {
   cv_quota_used: number;
 }
 
-const invoices = [
-  {
-    id: 1,
-    date: "1 déc 2025",
-    amount: "150 000",
-    status: "paid",
-    period: "Décembre 2025",
-  },
-  {
-    id: 2,
-    date: "1 nov 2025",
-    amount: "150 000",
-    status: "paid",
-    period: "Novembre 2025",
-  },
-  {
-    id: 3,
-    date: "1 oct 2025",
-    amount: "150 000",
-    status: "paid",
-    period: "Octobre 2025",
-  },
-];
+interface PaymentHistoryItem {
+  id: number;
+  amount: number;
+  currency: string;
+  status: string;
+  period_start: string;
+  period_end: string;
+  payment_mode: string;
+  invoice_number: string | null;
+  created_at: string;
+  plan_name: string;
+}
 
 export function SubscriptionManagementPage() {
   const { user, isAuthenticated } = useAuth();
+  const apiBase = import.meta.env.VITE_API_URL || "http://localhost:3001";
 
   const [currentSubscription, setCurrentSubscription] =
     useState<UserSubscription | null>(null);
@@ -65,6 +55,7 @@ export function SubscriptionManagementPage() {
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [planChangeLoading, setPlanChangeLoading] = useState(false);
+  const [paymentHistory, setPaymentHistory] = useState<PaymentHistoryItem[]>([]);
 
   // Fetch plans and current subscription
   const fetchData = async () => {
@@ -77,9 +68,7 @@ export function SubscriptionManagementPage() {
     setError(null);
     try {
       // Fetch available plans
-      const plansResponse = await fetch(
-        "http://localhost:3001/api/subscriptions/plans"
-      );
+      const plansResponse = await fetch(`${apiBase}/api/subscriptions/plans`);
       if (!plansResponse.ok) {
         throw new Error(
           "Erreur lors de la récupération des plans disponibles."
@@ -90,18 +79,30 @@ export function SubscriptionManagementPage() {
 
       // Fetch current subscription
       const currentSubResponse = await fetch(
-        "http://localhost:3001/api/subscriptions/current",
+        `${apiBase}/api/subscriptions/current`,
         {
           headers: { Authorization: `Bearer ${user.token}` },
         }
       );
       if (!currentSubResponse.ok) {
-        throw new Error(
-          "Erreur lors de la récupération de l'abonnement actuel."
-        );
+        if (currentSubResponse.status === 404) {
+          setCurrentSubscription(null);
+        } else {
+          throw new Error("Erreur lors de la recuperation de l'abonnement actuel.");
+        }
+      } else {
+        const currentSubData: UserSubscription = await currentSubResponse.json();
+        setCurrentSubscription(currentSubData);
       }
-      const currentSubData: UserSubscription = await currentSubResponse.json();
-      setCurrentSubscription(currentSubData);
+
+      const historyResponse = await fetch(`${apiBase}/api/subscriptions/history`, {
+        headers: { Authorization: `Bearer ${user.token}` },
+      });
+      if (!historyResponse.ok) {
+        throw new Error("Erreur lors de la recuperation de l'historique de paiements.");
+      }
+      const historyData: PaymentHistoryItem[] = await historyResponse.json();
+      setPaymentHistory(historyData);
     } catch (err: any) {
       console.error("Failed to fetch subscription data:", err);
       setError(
@@ -120,11 +121,10 @@ export function SubscriptionManagementPage() {
     if (
       !isAuthenticated ||
       !user?.token ||
-      !currentSubscription ||
       planChangeLoading
     )
       return;
-    if (currentSubscription.plan_id === planId) {
+    if (currentSubscription?.plan_id === planId) {
       setError("Vous êtes déjà abonné à ce plan.");
       return;
     }
@@ -133,7 +133,7 @@ export function SubscriptionManagementPage() {
     setPlanChangeLoading(true);
     try {
       const response = await fetch(
-        "http://localhost:3001/api/subscriptions/subscribe-mock",
+        `${apiBase}/api/subscriptions/subscribe-mock`,
         {
           method: "POST",
           headers: {
@@ -196,9 +196,11 @@ export function SubscriptionManagementPage() {
     );
   }
 
-  const cvUsagePercentage =
-    (currentSubscription.cv_quota_used / currentSubscription.cv_quota_limit) *
-    100;
+  const hasUnlimitedCv = currentSubscription.cv_quota_limit === -1;
+  const cvUsagePercentage = hasUnlimitedCv
+    ? 0
+    : (currentSubscription.cv_quota_used / currentSubscription.cv_quota_limit) *
+      100;
   const daysRemaining = getDaysRemaining(
     currentSubscription.subscription_end_date
   );
@@ -283,8 +285,9 @@ export function SubscriptionManagementPage() {
             </div>
             <div className="text-gray-600 mb-2">CV analysés ce mois</div>
             <div className="text-gray-900 mb-3">
-              {currentSubscription.cv_quota_used} /{" "}
-              {currentSubscription.cv_quota_limit}
+              {hasUnlimitedCv
+                ? `${currentSubscription.cv_quota_used} / Illimité`
+                : `${currentSubscription.cv_quota_used} / ${currentSubscription.cv_quota_limit}`}
             </div>
             <div className="w-full h-2 bg-gray-200 rounded-full overflow-hidden">
               <div
@@ -389,7 +392,7 @@ export function SubscriptionManagementPage() {
           </div>
         </div>
 
-        {/* Billing History (still static) */}
+        {/* Billing History */}
         <div className="bg-white rounded-xl border border-gray-200 p-8">
           <h2 className="text-gray-900 mb-6">Historique de facturation</h2>
           <div className="overflow-x-auto">
@@ -397,35 +400,54 @@ export function SubscriptionManagementPage() {
               <thead className="border-b border-gray-200">
                 <tr>
                   <th className="text-left text-gray-700 py-3 px-4">Date</th>
-                  <th className="text-left text-gray-700 py-3 px-4">Période</th>
+                  <th className="text-left text-gray-700 py-3 px-4">Periode</th>
                   <th className="text-left text-gray-700 py-3 px-4">Montant</th>
                   <th className="text-left text-gray-700 py-3 px-4">Statut</th>
                   <th className="text-left text-gray-700 py-3 px-4">Action</th>
                 </tr>
               </thead>
               <tbody>
-                {invoices.map((invoice) => (
+                {paymentHistory.map((invoice) => (
                   <tr key={invoice.id} className="border-b border-gray-100">
-                    <td className="py-4 px-4 text-gray-600">{invoice.date}</td>
-                    <td className="py-4 px-4 text-gray-900">
-                      {invoice.period}
+                    <td className="py-4 px-4 text-gray-600">
+                      {new Date(invoice.created_at).toLocaleDateString("fr-FR")}
                     </td>
                     <td className="py-4 px-4 text-gray-900">
-                      {invoice.amount} FCFA
+                      {new Date(invoice.period_start).toLocaleDateString("fr-FR")} -{" "}
+                      {new Date(invoice.period_end).toLocaleDateString("fr-FR")}
+                    </td>
+                    <td className="py-4 px-4 text-gray-900">
+                      {(invoice.amount || 0).toLocaleString("fr-FR")} FCFA
                     </td>
                     <td className="py-4 px-4">
                       <span className="px-3 py-1 bg-emerald-100 text-emerald-700 rounded-full">
-                        Payé
+                        {invoice.status === "paid" ? "Paye" : invoice.status}
                       </span>
                     </td>
                     <td className="py-4 px-4">
-                      <button className="text-sky-600 hover:text-sky-700 flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled
+                        title={
+                          invoice.invoice_number
+                            ? `Facture ${invoice.invoice_number} bientot disponible`
+                            : "Facture bientot disponible"
+                        }
+                        className="text-sky-600/70 cursor-not-allowed flex items-center gap-2"
+                      >
                         <Download size={18} />
-                        Télécharger
+                        Telecharger
                       </button>
                     </td>
                   </tr>
                 ))}
+                {paymentHistory.length === 0 && (
+                  <tr>
+                    <td className="py-6 px-4 text-gray-500" colSpan={5}>
+                      Aucun paiement trouve pour le moment.
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
@@ -451,3 +473,7 @@ export function SubscriptionManagementPage() {
     </DashboardLayout>
   );
 }
+
+
+
+

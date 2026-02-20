@@ -42,19 +42,32 @@ router.post("/signup", async (req, res) => {
       return res.status(409).json({ message: "Cet email est déjà utilisé." });
     }
 
-    const freePlanResult = await pool.query(
-      "SELECT id, cv_limit, duration_days FROM plans WHERE name = $1",
-      ["Free"]
+    const defaultPlanResult = await pool.query(
+      `SELECT id, cv_limit, duration_days, name
+       FROM plans
+       WHERE LOWER(name) = ANY($1::text[])
+       ORDER BY CASE WHEN LOWER(name) = 'free' THEN 0 ELSE 1 END
+       LIMIT 1`,
+      [["free", "standard"]]
     );
-    if (freePlanResult.rows.length === 0) {
-      return res
-        .status(500)
-        .json({ message: 'Plan par défaut "Free" non trouvé.' });
+
+    let defaultPlan = defaultPlanResult.rows[0];
+    if (!defaultPlan) {
+      const fallbackPlanResult = await pool.query(
+        `SELECT id, cv_limit, duration_days, name
+         FROM plans
+         ORDER BY price ASC, id ASC
+         LIMIT 1`
+      );
+      defaultPlan = fallbackPlanResult.rows[0];
     }
-    const freePlan = freePlanResult.rows[0];
+
+    if (!defaultPlan) {
+      return res.status(500).json({ message: "Aucun plan par defaut trouve." });
+    }
 
     const now = new Date();
-    now.setDate(now.getDate() + freePlan.duration_days);
+    now.setDate(now.getDate() + defaultPlan.duration_days);
     const subscriptionEndDate = now.toISOString();
 
     const password_hash = await bcrypt.hash(password, saltRounds);
@@ -74,10 +87,10 @@ router.post("/signup", async (req, res) => {
         emailTrimmed,
         companyName,
         password_hash,
-        freePlan.id,
+        defaultPlan.id,
         "active",
         subscriptionEndDate,
-        freePlan.cv_limit,
+        defaultPlan.cv_limit,
         0,
         sectorVal,
         companySizeVal,
@@ -151,3 +164,4 @@ router.post("/login", async (req, res) => {
 });
 
 module.exports = router;
+

@@ -1,4 +1,4 @@
-import { DashboardLayout } from "../components/DashboardLayout";
+﻿import { DashboardLayout } from "../components/DashboardLayout";
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -11,6 +11,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext"; // Import useAuth
+import { ConfirmModal } from "../components/ConfirmModal";
 
 interface Job {
   id: string;
@@ -40,6 +41,7 @@ export function JobsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
+  const [jobToDelete, setJobToDelete] = useState<Job | null>(null);
 
   const fetchJobs = async () => {
     if (!isAuthenticated || !user?.token) {
@@ -157,14 +159,12 @@ export function JobsPage() {
       );
     } finally {
       setActionLoading(false);
+      setJobToDelete(null);
     }
   };
 
   const handleDelete = async (id: string) => {
     if (!user?.token) return;
-    if (!window.confirm("Êtes-vous sûr de vouloir supprimer ce poste ?"))
-      return;
-
     setError(null);
     setActionLoading(true);
     try {
@@ -372,7 +372,7 @@ export function JobsPage() {
                       <span className="hidden md:inline">Modifier</span>
                     </button>
                     <button
-                      onClick={() => handleDelete(String(job.id))}
+                      onClick={() => setJobToDelete(job)}
                       disabled={actionLoading}
                       className="px-4 py-2 bg-red-100 text-red-700 rounded-lg hover:bg-red-200 transition-colors flex items-center gap-2 justify-center disabled:opacity-50 disabled:cursor-not-allowed"
                     >
@@ -497,7 +497,27 @@ export function JobsPage() {
             </div>
           </div>
         )}
+        <ConfirmModal
+          open={!!jobToDelete}
+          title="Supprimer ce poste"
+          message={
+            jobToDelete
+              ? `Confirmer la suppression du poste "${jobToDelete.title}" ?`
+              : ""
+          }
+          confirmText="Supprimer"
+          loading={actionLoading}
+          onConfirm={() => {
+            if (jobToDelete) {
+              handleDelete(String(jobToDelete.id));
+            }
+          }}
+          onCancel={() => setJobToDelete(null)}
+        />
       </div>
     </DashboardLayout>
   );
 }
+
+
+
